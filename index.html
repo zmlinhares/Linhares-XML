@@ -64,7 +64,7 @@ const dt=s=>s?s.slice(0,10).split('-').reverse().join('/'):'',hh=s=>s&&s.length>
 const cp=v=>v.length==8?v.slice(0,5)+'-'+v.slice(5):v,fc=v=>v.length==14?v.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,'$1.$2.$3/$4-$5'):v.length==11?v.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4'):v;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const FR={0:'0-Por conta do Rem',1:'1-Por conta do Dest',2:'2-Por conta de Terceiros',3:'3-Próprio por conta do Rem',4:'4-Próprio por conta do Dest',9:'9-Sem Transporte'};
-const PG={'01':'Dinheiro','02':'Cheque','03':'Cartão de Crédito','04':'Cartão de Débito','05':'Crédito Loja','10':'Vale Alimentação','11':'Vale Refeição','12':'Vale Presente','13':'Vale Combustível','15':'Boleto','17':'PIX','99':'Outros'};
+const PG={'01':'Dinheiro','02':'Cheque','03':'Cartão de Crédito','04':'Cartão de Débito','05':'Crédito Loja','10':'Vale Alimentação','11':'Vale Refeição','12':'Vale Presente','13':'Vale Combustível','14':'Duplicata Mercantil','15':'Boleto','16':'Depósito Bancário','17':'PIX','18':'Transferência/Carteira Digital','19':'Fidelidade/Cashback','90':'Sem pagamento','99':'Outros'};
 function parse(txt){
  const x=new DOMParser().parseFromString(txt,'application/xml');
  if(x.getElementsByTagName('parsererror').length)throw'XML malformado';
@@ -73,10 +73,12 @@ function parse(txt){
  const chave=(inf.getAttribute('Id')||'').replace(/\D/g,'');if(chave.length!=44)throw'Chave de acesso inválida';
  const em=E(inf,'emit'),ee=E(em,'enderEmit'),de=E(inf,'dest'),ed=E(de,'enderDest'),t=E(inf,'ICMSTot'),tr=E(inf,'transp'),ta=E(tr,'transporta'),vo=E(tr,'vol'),vc=E(tr,'veicTransp'),pr=E(x,'infProt'),sp=E(x,'infNFeSupl');
  const tt={};['vBC','vICMS','vBCST','vST','vProd','vFrete','vSeg','vDesc','vOutro','vIPI','vNF','vTotTrib','vII','vICMSUFRemet','vFCPUFDest','vICMSUFDest','vPIS','vCOFINS'].forEach(k=>tt[k]=T(t,k));
- const it=[...inf.getElementsByTagName('det')].map(d=>{const p=E(d,'prod'),ic=E(d,'ICMS'),g=ic&&ic.firstElementChild,ip=E(d,'IPI');
-  return{c:T(p,'cProd'),d:T(p,'xProd'),ncm:T(p,'NCM'),cst:g?T(g,'orig')+(T(g,'CST')||T(g,'CSOSN')):'',cfop:T(p,'CFOP'),u:T(p,'uCom'),q:T(p,'qCom'),vu:T(p,'vUnCom'),vt:T(p,'vProd'),bc:g?T(g,'vBC'):'',vi:g?T(g,'vICMS'):'',pi:g?T(g,'pICMS'):'',vip:ip?T(ip,'vIPI'):'',pip:ip?T(ip,'pIPI'):'',ad:T(d,'infAdProd'),cs:g&&T(g,'CSOSN')?1:0,ut:T(p,'uTrib'),qt:T(p,'qTrib'),vut:T(p,'vUnTrib'),vd:T(p,'vDesc')}});
+ const it=[...inf.getElementsByTagName('det')].map(d=>{const p=E(d,'prod'),ic=E(d,'ICMS'),g=ic&&ic.firstElementChild,ip=E(d,'IPI'),ib=E(d,'IBSCBS'),gi=ib&&E(ib,'gIBSCBS'),gu=gi&&E(gi,'gIBSUF'),gm=gi&&E(gi,'gIBSMun'),gc=gi&&E(gi,'gCBS'),si=E(d,'IS'),pp=(o,a)=>f(T(o,'pAliqEfet')||T(o,a)||'0'),
+   ibt=[ib?'IBS/CBS: CST '+T(ib,'CST')+' cClassTrib '+T(ib,'cClassTrib')+(gi?' | BC '+f(T(gi,'vBC')||'0')+' | IBS UF '+pp(gu,'pIBSUF')+'% R$ '+f(T(gu,'vIBSUF')||'0')+' | IBS Mun '+pp(gm,'pIBSMun')+'% R$ '+f(T(gm,'vIBSMun')||'0')+' | CBS '+pp(gc,'pCBS')+'% R$ '+f(T(gc,'vCBS')||'0'):''):'',si?'IS: BC '+f(T(si,'vBCIS')||'0')+' | '+f(T(si,'pIS')||T(si,'pISEspec')||'0')+'% | R$ '+f(T(si,'vIS')||'0'):''].filter(Boolean).join(' | ');
+  return{c:T(p,'cProd'),d:T(p,'xProd'),ncm:T(p,'NCM'),cst:g?T(g,'orig')+(T(g,'CST')||T(g,'CSOSN')):'',cfop:T(p,'CFOP'),u:T(p,'uCom'),q:T(p,'qCom'),vu:T(p,'vUnCom'),vt:T(p,'vProd'),bc:g?T(g,'vBC'):'',vi:g?T(g,'vICMS'):'',pi:g?T(g,'pICMS'):'',vip:ip?T(ip,'vIPI'):'',pip:ip?T(ip,'pIPI'):'',ad:[T(d,'infAdProd'),ibt].filter(Boolean).join('\n'),cs:g&&T(g,'CSOSN')?1:0,ut:T(p,'uTrib'),qt:T(p,'qTrib'),vut:T(p,'vUnTrib'),vd:T(p,'vDesc')}});
  const ad=(o,a)=>[T(o,a[0])+(T(o,a[1])?', '+T(o,a[1]):'')+(T(o,a[2])?' - '+T(o,a[2]):''),[T(o,a[3]),T(o,a[4])+(T(o,a[5])?'/'+T(o,a[5]):'')].filter(Boolean).join(' - ')].filter(Boolean).join('\n');
- return{mod,chave,hom:T(ide,'tpAmb')=='2',nat:T(ide,'natOp'),serie:T(ide,'serie'),n:T(ide,'nNF'),tp:T(ide,'tpNF'),emi:T(ide,'dhEmi')||T(ide,'dEmi'),sai:T(ide,'dhSaiEnt')||T(ide,'dSaiEnt'),
+ const tb=E(inf,'IBSCBSTot'),ti2=E(inf,'ISTot'),mn=(+T(E(tb,'gMono'),'vIBSMono')||0)+(+T(E(tb,'gMono'),'vCBSMono')||0);
+ return{mod,chave,rt:!!(tb||ti2),tib:{bc:T(tb,'vBCIBSCBS'),ibsuf:T(E(tb,'gIBSUF'),'vIBSUF'),ibsmun:T(E(tb,'gIBSMun'),'vIBSMun'),ibs:T(E(tb,'gIBS'),'vIBS'),cbs:T(E(tb,'gCBS'),'vCBS'),mono:mn?String(mn):'',is:T(ti2,'vIS'),nftot:T(E(inf,'total'),'vNFTot')},tpe:T(ide,'tpEmis'),vtr:T(E(inf,'pag'),'vTroco'),hom:T(ide,'tpAmb')=='2',nat:T(ide,'natOp'),serie:T(ide,'serie'),n:T(ide,'nNF'),tp:T(ide,'tpNF'),emi:T(ide,'dhEmi')||T(ide,'dEmi'),sai:T(ide,'dhSaiEnt')||T(ide,'dSaiEnt'),
   en:T(em,'xNome'),el:[T(ee,'xLgr')+', '+T(ee,'nro')+(T(ee,'xCpl')?' - '+T(ee,'xCpl'):''),T(ee,'xBairro')+(T(ee,'CEP')?' - '+cp(T(ee,'CEP')):''),T(ee,'xMun')+(T(ee,'UF')?' - '+T(ee,'UF'):'')+(T(ee,'fone')?' Fone/Fax: '+T(ee,'fone'):'')],im:T(em,'IM'),dem:T(de,'email'),dup:[...inf.getElementsByTagName('dup')].map(u=>({n:T(u,'nDup'),v:T(u,'dVenc'),a:T(u,'vDup')})),ec:fc(T(em,'CNPJ')||T(em,'CPF')),ei:T(em,'IE'),eies:T(em,'IEST'),ea:ad(ee,['xLgr','nro','xCpl','xBairro','xMun','UF'])+(T(ee,'CEP')?'\nCEP: '+T(ee,'CEP'):'')+(T(ee,'fone')?' Fone: '+T(ee,'fone'):''),
   dn:T(de,'xNome'),dc:fc(T(de,'CNPJ')||T(de,'CPF')||T(de,'idEstrangeiro')),di:T(de,'IE'),dl:[T(ed,'xLgr'),T(ed,'nro'),T(ed,'xCpl')].filter(Boolean).join(', '),db:T(ed,'xBairro'),dcp:cp(T(ed,'CEP')),dm:T(ed,'xMun'),df:T(ed,'fone'),du:T(ed,'UF'),
   tt,it,fr:T(tr,'modFrete'),tn:T(ta,'xNome'),tc:fc(T(ta,'CNPJ')||T(ta,'CPF')),ti:T(ta,'IE'),te:T(ta,'xEnder'),tm:T(ta,'xMun'),tu:T(ta,'UF'),pl:T(vc,'placa'),pu:T(vc,'UF'),rn:T(vc,'RNTC'),
@@ -129,6 +131,7 @@ function danfe(doc,d){
  ttl('CÁLCULO DO IMPOSTO');
  row(7,[['vBC','BASE DE CÁLC. DO ICMS'],['vICMS','VALOR DO ICMS'],['vBCST','BASE DE CÁLC. ICMS S.T.'],['vST','VALOR DO ICMS SUBST.'],['vII','V. IMP. IMPORTAÇÃO'],['vICMSUFRemet','V. ICMS UF REMET.'],['vFCPUFDest','V. FCP UF DEST.'],['vPIS','VALOR DO PIS'],['vProd','V. TOTAL PRODUTOS']].map(([k,l])=>[1,l,M(k),Rt]));
  row(7,[['vFrete','VALOR DO FRETE'],['vSeg','VALOR DO SEGURO'],['vDesc','DESCONTO'],['vOutro','OUTRAS DESPESAS'],['vIPI','VALOR TOTAL IPI'],['vICMSUFDest','V. ICMS UF DEST.'],['vTotTrib','V. TOT. TRIB.'],['vCOFINS','VALOR DA COFINS'],['vNF','V. TOTAL DA NOTA']].map(([k,l])=>[1,l,M(k),Rt]));
+ if(d.rt){ttl('TOTAL DO IBS / CBS / IS');row(7,[['bc','BASE DE CÁLC. IBS/CBS'],['ibsuf','VALOR IBS ESTADUAL'],['ibsmun','VALOR IBS MUNICIPAL'],['ibs','VALOR TOTAL IBS'],['cbs','VALOR DA CBS'],['mono','VALOR MONOFÁSICO'],['is','VALOR DO IS'],['nftot','V. TOTAL DA NF-e (vNFTot)']].map(([k,l])=>[1,l,f(d.tib[k]||'0'),Rt]))}
  ttl('TRANSPORTADOR / VOLUMES TRANSPORTADOS');
  row(7,[[7,'NOME / RAZÃO SOCIAL',d.tn],[3.3,'FRETE',FR[d.fr]||d.fr],[2.2,'CÓDIGO ANTT',d.rn,C],[2.6,'PLACA DO VEÍCULO',d.pl,C],[.8,'UF',d.pu,C],[3.6,'CNPJ / CPF',d.tc,C]]);
  row(7,[[7,'ENDEREÇO',d.te],[5,'MUNICÍPIO',d.tm,C],[.8,'UF',d.tu,C],[4,'INSCRIÇÃO ESTADUAL',d.ti,C]]);
@@ -136,7 +139,8 @@ function danfe(doc,d){
  ttl('DADOS DOS PRODUTOS / SERVIÇOS');
  doc.setFont('times','normal');doc.setFontSize(7);
  let L1=wr(doc,daTxt(d),U*.7-2),L2=wr(doc,d.fis?'Inf. fisco: '+d.fis:'',U*.3-2);
- const hD=Math.max(16,Math.min(Math.max(L1.length,L2.length)*2.6+4.5,PH-11-(y+7+18))),yDA=PH-11-hD,nF=Math.floor((hD-4.5)/2.6);
+ doc.setFontSize(6.5);const r0=d.it.length?Math.min(3,Math.max(1,wr(doc,d.it[0].d+(d.it[0].ad?'\n'+d.it[0].ad:''),50*U/204-1.6).length)):1;doc.setFontSize(7);
+ const hD=Math.max(16,Math.min(Math.max(L1.length,L2.length)*2.6+4.5,PH-11-(y+7+r0*2.55+2.6))),yDA=PH-11-hD,nF=Math.floor((hD-4.5)/2.6+1e-6);
  const da=(yy,hh2,a,b)=>{B(doc,X,yy,U*.7,hh2,'INFORMAÇÕES COMPLEMENTARES','');B(doc,X+U*.7,yy,U*.3,hh2,'RESERVADO AO FISCO','');doc.setFont('times','normal');doc.setFontSize(7);doc.text(a,X+1,yy+5.4,{lineHeightFactor:1.04});doc.text(b,X+U*.7+1,yy+5.4,{lineHeightFactor:1.04})};
  const x1=L1.splice(nF),x2=L2.splice(nF);
  const sd=y;y=yDA-3.4;ttl('DADOS ADICIONAIS');da(yDA,hD,L1,L2);y=sd;lim=yDA-4;
@@ -162,13 +166,13 @@ function cupom(doc,d){const L=3,Rr=77,C=40;let y=5;
  hr=()=>{doc.setLineDashPattern([.8,.8],0);doc.line(L,y-1.8,Rr,y-1.8);doc.setLineDashPattern([],0);y+=1.2},
  rw=(a,b)=>{doc.setFont('courier','normal');doc.setFontSize(7);doc.text(a,L,y);doc.text(b,Rr,y,{align:'right'});y+=3.1};
  ln(d.en,{b:1,c:1});ln('CNPJ: '+d.ec+'  IE: '+d.ei,{c:1});ln(d.ea,{c:1});hr();
- ln('DANFE NFC-e - Documento Auxiliar da Nota Fiscal de Consumidor Eletrônica',{b:1,c:1});if(d.can)ln('NOTA CANCELADA - SEM VALOR FISCAL',{b:1,c:1});if(d.hom)ln('EMITIDA EM AMBIENTE DE HOMOLOGAÇÃO - SEM VALOR FISCAL',{b:1,c:1});hr();
+ ln('DANFE NFC-e - Documento Auxiliar da Nota Fiscal de Consumidor Eletrônica',{b:1,c:1});if(d.can)ln('NOTA CANCELADA - SEM VALOR FISCAL',{b:1,c:1});if(d.hom)ln('EMITIDA EM AMBIENTE DE HOMOLOGAÇÃO - SEM VALOR FISCAL',{b:1,c:1});if(d.tpe=='9')ln('EMITIDA EM CONTINGÊNCIA'+(d.np?'':' - PENDENTE DE AUTORIZAÇÃO'),{b:1,c:1});hr();
  ln('CÓDIGO DESCRIÇÃO',{b:1});d.it.forEach(i=>{ln(i.c+' '+i.d+(i.ad?' '+i.ad:''));rw(tz(i.q,2)+' '+i.u+' x '+tz(i.vu,2),f(i.vt))});hr();
  rw('QTD. TOTAL DE ITENS',String(d.it.length));rw('VALOR TOTAL R$',f(d.tt.vProd));if(+d.tt.vDesc)rw('DESCONTOS R$',f(d.tt.vDesc));if(+d.tt.vOutro)rw('OUTRAS DESP. R$',f(d.tt.vOutro));if(+d.tt.vFrete)rw('FRETE R$',f(d.tt.vFrete));rw('VALOR A PAGAR R$',f(d.tt.vNF));
- d.pg.forEach(p=>rw(p[0],f(p[1])));if(d.tt.vTotTrib)ln('Tributos totais incidentes (Lei 12.741/12): R$ '+f(d.tt.vTotTrib));hr();
- ln('NFC-e nº '+d.n+' Série '+d.serie+'  Emissão: '+dt(d.emi)+' '+hh(d.emi),{b:1});if(d.np)ln('Protocolo de autorização: '+d.np+' '+dt(d.dr)+' '+hh(d.dr));
+ d.pg.forEach(p=>rw(p[0],f(p[1])));if(+d.vtr)rw('TROCO R$',f(d.vtr));if(d.tt.vTotTrib)ln('Tributos totais incidentes (Lei 12.741/12): R$ '+f(d.tt.vTotTrib));hr();
+ ln('NFC-e nº '+d.n+' Série '+d.serie+'  Emissão: '+dt(d.emi)+' '+hh(d.emi)+' - Via Consumidor',{b:1});if(d.np)ln('Protocolo de autorização: '+d.np+' '+dt(d.dr)+' '+hh(d.dr));
  ln('Chave de acesso:');ln(d.chave.replace(/(\d{4})(?=\d)/g,'$1 '));if(d.url)ln('Consulte em: '+d.url);
- ln(d.dc?'CONSUMIDOR: '+d.dc+' '+d.dn:'CONSUMIDOR NÃO IDENTIFICADO');
+ ln(d.dc?'CONSUMIDOR: '+d.dc+' '+d.dn:'CONSUMIDOR NÃO IDENTIFICADO');if(d.cpl){hr();ln('Informações de interesse do contribuinte',{b:1});ln(d.cpl)}
  if(d.qr){const q=qrcode(0,'M');q.addData(d.qr);q.make();const n=q.getModuleCount(),s=34,m=s/n,x0=C-s/2;y+=1;doc.setFillColor(0);for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))doc.rect(x0+c*m,y+r*m,m+.02,m+.02,'F');y+=s+2}
  return y}
 function mk(d,doc){if(d.mod=='65'){const t=new jsPDF({unit:'mm',format:[80,3000]}),h=Math.max(cupom(t,d)+4,100);if(doc)doc.addPage([80,h],'p');else doc=new jsPDF({unit:'mm',format:[80,h],orientation:'p'});cupom(doc,d)}
@@ -179,7 +183,7 @@ sit=n=>{const[t,c]=stt(n);return(c?`<span class=${c}>${esc(t)}</span>`:t)+(n.hom
 function draw(){const s=(i,v)=>$(i).textContent=v;s('s1',TOT);s('s2',N.filter(n=>n.blob).length);s('s3',R.filter(r=>!r.dup).length);s('s4',D);s('s5','R$ '+f(N.reduce((a,n)=>a+(n.can?0:+n.tt.vNF||0),0)));
  $('tb').innerHTML=N.map((n,i)=>`<tr><td>${n.mod=='65'?'NFC-e 65':'NF-e 55'}</td><td>${esc(n.n)} / ${esc(n.serie)}</td><td>${esc(n.en)}</td><td>${f(n.tt.vNF)}</td><td>${sit(n)}</td><td><button class=s data-v=${i}>Ver</button> <button class=s data-i=${i}>Baixar PDF</button></td></tr>`).join('')+R.map(r=>`<tr><td colspan=6 class=e>${r.dup?'Duplicado':'Rejeitado'}: ${esc(r.f)} — ${esc(r.e)}</td></tr>`).join('')+EVL.map(t=>`<tr><td colspan=6 class=w>Evento: ${esc(t)}</td></tr>`).join('');
  $('bz').disabled=$('bu').disabled=$('bc').disabled=$('bp').disabled=!N.length;rel()}
-function ev(txt){const x=new DOMParser().parseFromString(txt,'application/xml'),i=E(x,'infEvento');if(!i||T(i,'tpEvento')!='110111')return null;const c=T(i,'chNFe');return c.length==44?c:null}
+function ev(txt){const x=new DOMParser().parseFromString(txt,'application/xml'),i=E(x,'infEvento');if(!i||!['110111','110112'].includes(T(i,'tpEvento')))return null;const rt=E(x,'retEvento'),cs=rt?T(rt,'cStat'):'';if(!['135','155'].includes(cs))throw cs?'Cancelamento não homologado pela Sefaz (cStat '+cs+')':'Evento de cancelamento sem o retorno da Sefaz (cStat 135/155)';const c=T(i,'chNFe');return c.length==44?c:null}
 async function add(files){const ps=$('pg');let c=0;
  const one=async(txt,fn)=>{TOT++;try{if(txt.includes('infEvento')&&!txt.includes('<infNFe')){const cc=ev(txt);if(!cc)throw'Evento fiscal que não é cancelamento (ignorado)';CAN.add(cc);const q=N.find(n=>n.chave==cc);if(q&&!q.can){q.can=1;q.blob=mk(q).output('blob')}EVL.push(fn+' — cancelamento da chave '+cc);TOT--;return}
   const d=parse(txt);if(K.has(d.chave)){D++;R.push({f:fn,e:'chave já importada ('+d.chave+')',dup:1});return}
